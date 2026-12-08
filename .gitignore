@@ -30,3 +30,7 @@ Thumbs.db
 
 # Poetry
 poetry.lock
+
+# Virtualenvs (any name) and office lock files
+.venv*/
+.~lock*

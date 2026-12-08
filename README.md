@@ -15,7 +15,7 @@
   <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white" alt="Python"/></a>
   <a href="https://djangoproject.com"><img src="https://img.shields.io/badge/Django-5.x-092E20?logo=django&logoColor=white" alt="Django"/></a>
   <a href="https://www.django-rest-framework.org"><img src="https://img.shields.io/badge/DRF-3.14+-A30000" alt="DRF"/></a>
-  <a href="https://django-rest-framework-simplejwt.readthedocs.io"><img src="https://img.shields.io/badge/Auth-JWT%20%2B%20Token-0ea5e9" alt="Auth"/></a>
+  <a href="https://www.django-rest-framework.org/api-guide/authentication/"><img src="https://img.shields.io/badge/Auth-Session%20%2B%20Token-0ea5e9" alt="Auth"/></a>
   <img src="https://img.shields.io/badge/Deploy-Render-46E3B7?logo=render&logoColor=white" alt="Render"/>
   <a href="https://github.com/viniciussilva2504/social_media_API/actions/workflows/ci.yml"><img src="https://github.com/viniciussilva2504/social_media_API/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow" alt="License"/></a>
@@ -38,7 +38,7 @@ The visual identity is intentionally minimal and typographic, Bauhaus-inspired: 
 
 <p align="center">
   <img src="img/feed.png" alt="Feed — compose box and post timeline" width="680"/>
-  <br/><sub>Feed — 280-char compose box, personalized timeline with cached responses</sub>
+  <br/><sub>Feed — 280-char compose box, chronological timeline of all active posts, with cached API responses</sub>
 </p>
 
 <p align="center">
@@ -75,10 +75,61 @@ The visual identity is intentionally minimal and typographic, Bauhaus-inspired: 
 
 ---
 
+## Quality engineering
+
+ant.social is also my QA final project for TripleTen's PAC. The goal is to show how a small product is tested end to end, not only that tests exist.
+
+| Item | Status (8 Dec 2026) |
+|---|---|
+| Automated tests | **161** (Django test runner), all green in [GitHub Actions](https://github.com/viniciussilva2504/social_media_API/actions/workflows/ci.yml) with PostgreSQL 15. `pytest` collects 153 of them because 8 tests live in `posts/tests/__init__.py`, which pytest does not collect |
+| Manual test suite | **99 cases** (48 front-end, 39 API, 12 security/non-functional), grouped in **18 scenarios**; 98 not yet executed, 1 passed. Full regression is the next step |
+| Documented findings | **12** (DEF-001..DEF-012), 4 of them [reproduced locally](https://github.com/viniciussilva2504/QA-Portfolio/tree/main/bug-investigations) at API level |
+| Known coverage gap | The `books` module (library and trades) has no automated tests yet |
+| Test plan | [`docs/PAC_Suite_de_Testes_ant_social.xlsx`](docs/PAC_Suite_de_Testes_ant_social.xlsx) (Portuguese) |
+
+### Test strategy
+
+- **Risk-based:** I read the code module by module first, then wrote cases for what can hurt users.
+- **Layers:** models, serializers, web views, viewsets (API), feed cache, moderation, and one regression test per bug fixed.
+- **Two channels, one product:** web (session) and API (Token) share models, so important rules are tested in both.
+- **Docs vs code:** every README claim is checked against behaviour. Mismatches are logged as defects.
+
+### Findings so far
+
+| ID | Finding | Severity | Status |
+|---|---|---|---|
+| DEF-001 | The README used to document JWT endpoints; only Token and session auth exist (README now corrected) | Alta | Reproduced locally |
+| DEF-002 | Feed shows all active posts, not only followed users (README now corrected) | Média | Reproduced locally |
+| DEF-003 | Book owner gets 403 on PATCH/DELETE via API | Alta | Reproduced locally |
+| DEF-004 | API `accept` on a trade does not make the book unavailable | Alta | Reproduced locally |
+| DEF-005..DEF-012 | Limits, validation, caching, coverage notes | Baixa–Alta | To confirm by execution (DEF-009, DEF-011 confirmed by inspection) |
+
+Write-ups with expected vs actual, reproduction and evidence: [QA-Portfolio / bug-investigations](https://github.com/viniciussilva2504/QA-Portfolio/tree/main/bug-investigations).
+
+### Run the tests
+
+```bash
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+export DEBUG=1                                          # Windows PowerShell: $env:DEBUG="1"
+python manage.py test                                   # 161 tests, same command as CI
+pip install pytest pytest-django && pytest              # 153 tests (pytest.ini is included)
+```
+
+CI (`.github/workflows/ci.yml`) runs on push and PR to `main` and `production`: install, migrate, `manage.py check`, `manage.py test`, against a PostgreSQL 15 service.
+
+### Next steps
+
+1. Execute the 99 manual cases and record the result and evidence per case.
+2. Automate the `books` module (library, covers, trade request, accept, decline).
+3. Fix or document DEF-001..DEF-004 and add regression tests.
+
+---
+
 ## Core features
 
 **Authentication**
-- Session auth (web UI) + DRF Token auth + JWT (access & refresh via simplejwt)
+- Session auth (web UI) + DRF Token auth (API)
 - Auth throttling: `5/min` register · `10/min` login · `120/min` authenticated requests
 
 **Profiles & social graph**
@@ -91,7 +142,7 @@ The visual identity is intentionally minimal and typographic, Bauhaus-inspired: 
 - Likes (toggle) and threaded comments (full CRUD)
 
 **Feed**
-- Personalized feed: followed users + own posts, ordered chronologically
+- Chronological feed of all active posts, newest first (not filtered by follows; documented as DEF-002 in the test plan)
 - Response-level cache with per-user versioned keys
 - Event-driven cache invalidation on post, like, comment and follow events
 
@@ -166,7 +217,7 @@ The visual identity is intentionally minimal and typographic, Bauhaus-inspired: 
 |---|---|
 | Language | Python 3.12+ |
 | Framework | Django 5.x + Django REST Framework 3.14+ |
-| Auth | Session · DRF Token · JWT (simplejwt) |
+| Auth | Session · DRF Token |
 | API docs | drf-spectacular (OpenAPI 3, Swagger UI, Redoc) |
 | Database | SQLite (dev) · PostgreSQL (prod) |
 | Storage | Local filesystem · Cloudinary (optional) |
@@ -249,8 +300,6 @@ Interactive docs: [`/api/docs/`](https://ant-social.onrender.com/api/docs/)
 |---|---|---|
 | `POST` | `/register/` | Create account |
 | `POST` | `/login/` | Session login |
-| `POST` | `/auth/jwt/token/` | Get JWT access + refresh |
-| `POST` | `/auth/jwt/refresh/` | Refresh JWT access token |
 | `POST` | `/api-token-auth/` | Get DRF token |
 
 ### Profile & Users
@@ -273,7 +322,7 @@ Interactive docs: [`/api/docs/`](https://ant-social.onrender.com/api/docs/)
 |---|---|---|
 | `GET/POST` | `/post/` | List / create posts |
 | `GET/PATCH/DELETE` | `/post/{id}/` | Retrieve / edit / delete |
-| `GET` | `/feed/` | Personalized feed |
+| `GET` | `/feed/` | Chronological feed of all active posts |
 
 ### Social interactions
 | Method | Endpoint | Description |
@@ -309,25 +358,6 @@ Interactive docs: [`/api/docs/`](https://ant-social.onrender.com/api/docs/)
 - Annotation-based like/comment counts (no N+1)
 - Feed response cache with per-user versioned keys
 - Cache invalidation triggered on: post create/delete · comment create/delete · like toggle · follow/unfollow
-
----
-
-## Testing
-
-```bash
-pytest
-```
-
-Coverage includes auth, feed, posts, comments, likes, follows, permissions, healthcheck and request ID propagation.
-
----
-
-## CI
-
-GitHub Actions (`.github/workflows/ci.yml`) runs on every push and PR:
-1. Install dependencies
-2. Run migrations
-3. Run full test suite
 
 ---
 
