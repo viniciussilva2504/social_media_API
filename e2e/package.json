@@ -1,0 +1,16 @@
+{
+  "name": "ant-social-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cypress E2E tests for ant.social (Django app in the repo root)",
+  "scripts": {
+    "cy:open": "cypress open",
+    "cy:run": "cypress run",
+    "cy:run:smoke": "cypress run --spec cypress/e2e/00-smoke.cy.js",
+    "cy:run:headed": "cypress run --headed"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "cypress": "^16.5.1"
+  }
+}
