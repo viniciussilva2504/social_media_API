@@ -1,0 +1,10 @@
+{
+  "valid": "Hello from Cypress. Now go outside.",
+  "maxLength": 280,
+  "tooLongByOne": 281,
+  "xss": "<script>window.__xss = true</script> hello",
+  "comment": {
+    "valid": "nice one",
+    "maxLengthInUi": 50
+  }
+}
