@@ -4,7 +4,8 @@ Django settings for social_media project.
 
 import os
 from pathlib import Path
-from urllib.parse import urlparse
+
+from social_media.database_url import config_from_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -88,19 +89,14 @@ DATABASES = {
     }
 }
 
-# Render provides DATABASE_URL — override individual SQL_* vars when present.
+# Render and Neon provide DATABASE_URL. It replaces the SQL_* vars above.
+# sslmode stays in OPTIONS so a Neon URL with ?sslmode=require connects.
 _database_url = os.environ.get("DATABASE_URL")
 if _database_url:
-    _parsed = urlparse(_database_url)
-    DATABASES["default"] = {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": _parsed.path.lstrip("/"),
-        "USER": _parsed.username,
-        "PASSWORD": _parsed.password,
-        "HOST": _parsed.hostname,
-        "PORT": _parsed.port or 5432,
-        "CONN_MAX_AGE": int(os.environ.get("CONN_MAX_AGE", 600)),
-    }
+    DATABASES["default"] = config_from_database_url(
+        _database_url,
+        conn_max_age=int(os.environ.get("CONN_MAX_AGE", 600)),
+    )
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
