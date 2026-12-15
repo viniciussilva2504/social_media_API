@@ -30,3 +30,8 @@ Thumbs.db
 
 # Poetry
 poetry.lock
+
+# Local environments and test artifacts
+.venv312/
+node_modules/
+.~lock.*#
