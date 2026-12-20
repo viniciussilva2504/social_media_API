@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from rest_framework.authtoken.models import Token
 
+from accounts.registration_email import send_account_created_email
 from accounts.serializers.auth_serializer import RegisterSerializer, LoginSerializer
 
 
@@ -15,6 +16,7 @@ class RegisterViewSet(viewsets.ViewSet):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        send_account_created_email(user, site_url=request.build_absolute_uri("/").rstrip("/"))
         token, _ = Token.objects.get_or_create(user=user)
         return Response(
             {"token": token.key, "user_id": user.id, "username": user.username},

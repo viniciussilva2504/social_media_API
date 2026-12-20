@@ -47,6 +47,7 @@ class RegisterSerializerTest(TestCase):
     def test_password_mismatch(self):
         data = {
             "username": "bob",
+            "email": "bob@example.com",
             "password": "str0ngP@ss!",
             "password_confirm": "different1!",
         }
@@ -57,6 +58,7 @@ class RegisterSerializerTest(TestCase):
     def test_weak_password_rejected(self):
         data = {
             "username": "weak",
+            "email": "weak@example.com",
             "password": "12345678",
             "password_confirm": "12345678",
         }
@@ -69,6 +71,28 @@ class RegisterSerializerTest(TestCase):
         data = {
             "username": "new",
             "email": "taken@e.com",
+            "password": "str0ngP@ss!",
+            "password_confirm": "str0ngP@ss!",
+        }
+        s = RegisterSerializer(data=data)
+        self.assertFalse(s.is_valid())
+        self.assertIn("email", s.errors)
+
+    def test_email_is_required(self):
+        data = {
+            "username": "noemail",
+            "password": "str0ngP@ss!",
+            "password_confirm": "str0ngP@ss!",
+        }
+        s = RegisterSerializer(data=data)
+        self.assertFalse(s.is_valid())
+        self.assertIn("email", s.errors)
+
+    def test_email_match_is_case_insensitive(self):
+        User.objects.create_user("existing", email="taken@e.com", password="P@ssw0rd!")
+        data = {
+            "username": "new",
+            "email": "Taken@E.com",
             "password": "str0ngP@ss!",
             "password_confirm": "str0ngP@ss!",
         }
@@ -89,6 +113,7 @@ class RegisterSerializerTest(TestCase):
     def test_password_not_in_output(self):
         data = {
             "username": "secret",
+            "email": "secret@example.com",
             "password": "str0ngP@ss!",
             "password_confirm": "str0ngP@ss!",
         }
