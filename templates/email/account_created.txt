@@ -1,0 +1,7 @@
+Your ant.social account is ready.
+
+Hi {{ username }},
+
+The account @{{ username }} was created. You can sign in at {{ site_url }}/login/.
+
+ant.social

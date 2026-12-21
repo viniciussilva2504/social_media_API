@@ -5,10 +5,12 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.core.validators import validate_email
 from django.contrib import messages
 from django.db.models import Count, Exists, OuterRef
 
 from accounts.models import Profile, Follow
+from accounts.registration_email import send_account_created_email
 from posts.models import Like
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
@@ -32,6 +34,10 @@ def register_view(request):
             messages.error(request, "Username and password are required.")
             return render(request, "register.html")
 
+        if not email:
+            messages.error(request, "Email is required.")
+            return render(request, "register.html")
+
         if len(username) > 50:
             messages.error(request, "Username must be at most 50 characters.")
             return render(request, "register.html")
@@ -40,8 +46,15 @@ def register_view(request):
             messages.error(request, "Password fields must be at most 50 characters.")
             return render(request, "register.html")
 
-        if email and len(email) > 254:
+        if len(email) > 254:
             messages.error(request, "Email must be at most 254 characters.")
+            return render(request, "register.html")
+
+        email = email.lower()
+        try:
+            validate_email(email)
+        except ValidationError:
+            messages.error(request, "Enter a valid email address.")
             return render(request, "register.html")
 
         if password != password_confirm:
@@ -63,7 +76,12 @@ def register_view(request):
             messages.error(request, "Username already taken.")
             return render(request, "register.html")
 
+        if User.objects.filter(email__iexact=email).exists():
+            messages.error(request, "An account with this email already exists.")
+            return render(request, "register.html")
+
         user = User.objects.create_user(username=username, email=email, password=password)
+        send_account_created_email(user, site_url=request.build_absolute_uri("/").rstrip("/"))
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         return redirect("feed")
 

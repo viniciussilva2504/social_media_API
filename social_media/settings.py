@@ -255,6 +255,22 @@ CACHES = {
 
 FEED_CACHE_TIMEOUT_SECONDS = int(os.environ.get("FEED_CACHE_TIMEOUT_SECONDS", 60))
 
+# Account confirmation mail. Without EMAIL_HOST the message is printed to the
+# console, so local runs and tests do not need an SMTP server. Set EMAIL_HOST
+# (and EMAIL_HOST_USER / EMAIL_HOST_PASSWORD) to deliver the real message.
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "ant.social <noreply@ant.social>")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+if os.environ.get("EMAIL_BACKEND"):
+    EMAIL_BACKEND = os.environ["EMAIL_BACKEND"]
+elif EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
 # Default renderer classes – use JSON only in production to avoid
 # browsable API overhead; keep it for debug convenience.
 if not DEBUG:
