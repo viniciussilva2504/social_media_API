@@ -18,6 +18,9 @@
     <button type="submit" class="btn btn-primary" style="width: 100%">login</button>
   </form>
   <p style="margin-top: 8px; font-size: 13px; color: #888; text-align: center">
+    <a href="{% url 'password_reset' %}">forgot your password?</a>
+  </p>
+  <p style="margin-top: 8px; font-size: 13px; color: #888; text-align: center">
     don't have an account?
     <a href="{% url 'register' %}" style="font-weight: 600">register</a>
   </p>
