@@ -32,6 +32,7 @@ Thumbs.db
 # Poetry
 poetry.lock
 
-# Virtualenvs (any name) and office lock files
-.venv*/
+# Virtualenvs (any name), local installs, and office lock files
+.venv312/
+node_modules/
 .~lock*

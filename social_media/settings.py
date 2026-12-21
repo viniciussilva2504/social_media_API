@@ -4,7 +4,8 @@ Django settings for social_media project.
 
 import os
 from pathlib import Path
-from urllib.parse import urlparse
+
+from social_media.database_url import config_from_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -88,19 +89,14 @@ DATABASES = {
     }
 }
 
-# Render provides DATABASE_URL — override individual SQL_* vars when present.
+# Render and Neon provide DATABASE_URL. It replaces the SQL_* vars above.
+# sslmode stays in OPTIONS so a Neon URL with ?sslmode=require connects.
 _database_url = os.environ.get("DATABASE_URL")
 if _database_url:
-    _parsed = urlparse(_database_url)
-    DATABASES["default"] = {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": _parsed.path.lstrip("/"),
-        "USER": _parsed.username,
-        "PASSWORD": _parsed.password,
-        "HOST": _parsed.hostname,
-        "PORT": _parsed.port or 5432,
-        "CONN_MAX_AGE": int(os.environ.get("CONN_MAX_AGE", 600)),
-    }
+    DATABASES["default"] = config_from_database_url(
+        _database_url,
+        conn_max_age=int(os.environ.get("CONN_MAX_AGE", 600)),
+    )
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -258,6 +254,22 @@ CACHES = {
 }
 
 FEED_CACHE_TIMEOUT_SECONDS = int(os.environ.get("FEED_CACHE_TIMEOUT_SECONDS", 60))
+
+# Account confirmation mail. Without EMAIL_HOST the message is printed to the
+# console, so local runs and tests do not need an SMTP server. Set EMAIL_HOST
+# (and EMAIL_HOST_USER / EMAIL_HOST_PASSWORD) to deliver the real message.
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "ant.social <noreply@ant.social>")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+if os.environ.get("EMAIL_BACKEND"):
+    EMAIL_BACKEND = os.environ["EMAIL_BACKEND"]
+elif EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Default renderer classes – use JSON only in production to avoid
 # browsable API overhead; keep it for debug convenience.

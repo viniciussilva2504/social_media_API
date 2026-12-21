@@ -8,7 +8,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     username = serializers.CharField(max_length=50)
     password = serializers.CharField(write_only=True, min_length=8, max_length=50)
     password_confirm = serializers.CharField(write_only=True, min_length=8, max_length=50)
-    email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
+    email = serializers.EmailField(required=True, max_length=254)
 
     class Meta:
         model = User
@@ -19,9 +19,10 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_email(self, value):
-        if value and User.objects.filter(email=value).exists():
-            raise serializers.ValidationError("A user with this email already exists.")
-        return value
+        normalized = value.strip().lower()
+        if User.objects.filter(email__iexact=normalized).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return normalized
 
     def validate_username(self, value):
         if User.objects.filter(username=value).exists():
@@ -37,7 +38,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         validated_data.pop("password_confirm")
         user = User.objects.create_user(
             username=validated_data["username"],
-            email=validated_data.get("email", ""),
+            email=validated_data["email"],
             password=validated_data["password"],
         )
         return user

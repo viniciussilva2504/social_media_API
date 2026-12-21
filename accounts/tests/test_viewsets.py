@@ -1,4 +1,5 @@
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework import status
 from django.contrib.auth.models import User
@@ -26,6 +27,7 @@ class RegisterViewSetTest(TestCase):
     def test_register_password_mismatch(self):
         data = {
             "username": "newuser",
+            "email": "new@example.com",
             "password": "strongpass123!",
             "password_confirm": "wrongpass123!",
         }
@@ -35,6 +37,7 @@ class RegisterViewSetTest(TestCase):
     def test_register_weak_password(self):
         data = {
             "username": "newuser",
+            "email": "new@example.com",
             "password": "12345678",
             "password_confirm": "12345678",
         }
@@ -45,6 +48,7 @@ class RegisterViewSetTest(TestCase):
         User.objects.create_user(username="existing", password="testpass123!")
         data = {
             "username": "existing",
+            "email": "existing@example.com",
             "password": "strongpass123!",
             "password_confirm": "strongpass123!",
         }
@@ -66,12 +70,39 @@ class RegisterViewSetTest(TestCase):
     def test_register_rejects_username_longer_than_50(self):
         data = {
             "username": "u" * 51,
+            "email": "longname@example.com",
             "password": "strongpass123!",
             "password_confirm": "strongpass123!",
         }
         resp = self.client.post("/antisocial/v1/register/", data)
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("username", resp.data)
+
+    def test_register_requires_email(self):
+        data = {
+            "username": "newuser",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        }
+        resp = self.client.post("/antisocial/v1/register/", data)
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", resp.data)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_sends_confirmation_with_the_logo(self):
+        data = {
+            "username": "newuser",
+            "email": "new@example.com",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        }
+        resp = self.client.post("/antisocial/v1/register/", data)
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["new@example.com"])
+        self.assertIn("cid:ant-social-logo", message.alternatives[0][0])
+        self.assertTrue(message.attachments)
 
 
 class LoginViewSetTest(TestCase):
