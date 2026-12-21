@@ -11,6 +11,17 @@ logger = logging.getLogger(__name__)
 LOGO_CID = "ant-social-logo"
 
 
+def attach_logo(message):
+    """Inline the ant.social mark so the message does not depend on a public URL."""
+    logo_path = Path(settings.BASE_DIR) / "static" / "og-image.png"
+    if not logo_path.exists():
+        return
+    image = MIMEImage(logo_path.read_bytes(), _subtype="png")
+    image.add_header("Content-ID", f"<{LOGO_CID}>")
+    image.add_header("Content-Disposition", "inline", filename="ant-social.png")
+    message.attach(image)
+
+
 def send_account_created_email(user, *, site_url):
     """Tell the new account, in HTML, that it exists. The logo is inlined."""
     context = {
@@ -28,12 +39,7 @@ def send_account_created_email(user, *, site_url):
         render_to_string("email/account_created.html", context),
         "text/html",
     )
-    logo_path = Path(settings.BASE_DIR) / "static" / "og-image.png"
-    if logo_path.exists():
-        image = MIMEImage(logo_path.read_bytes(), _subtype="png")
-        image.add_header("Content-ID", f"<{LOGO_CID}>")
-        image.add_header("Content-Disposition", "inline", filename="ant-social.png")
-        message.attach(image)
+    attach_logo(message)
     try:
         message.send(fail_silently=False)
     except Exception:
