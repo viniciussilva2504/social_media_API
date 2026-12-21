@@ -1,4 +1,5 @@
-from django.test import TestCase, Client
+from django.core import mail
+from django.test import TestCase, Client, override_settings
 from django.contrib.auth.models import User
 
 from accounts.models import Follow
@@ -35,6 +36,7 @@ class RegisterViewTest(TestCase):
     def test_register_password_mismatch(self):
         resp = self.client.post("/register/", {
             "username": "newuser",
+            "email": "new@example.com",
             "password": "strongpass123!",
             "password_confirm": "wrongpass123!",
         })
@@ -43,6 +45,7 @@ class RegisterViewTest(TestCase):
     def test_register_weak_password(self):
         resp = self.client.post("/register/", {
             "username": "newuser",
+            "email": "new@example.com",
             "password": "12345678",
             "password_confirm": "12345678",
         })
@@ -52,6 +55,7 @@ class RegisterViewTest(TestCase):
         User.objects.create_user(username="taken", password="testpass123!")
         resp = self.client.post("/register/", {
             "username": "taken",
+            "email": "taken@example.com",
             "password": "strongpass123!",
             "password_confirm": "strongpass123!",
         })
@@ -78,6 +82,49 @@ class RegisterViewTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         messages = list(resp.context["messages"])
         self.assertTrue(any("at most 50 characters" in str(m) for m in messages))
+
+    def test_register_requires_email(self):
+        resp = self.client.post("/register/", {
+            "username": "newuser",
+            "email": "",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        })
+        self.assertEqual(resp.status_code, 200)
+        messages = list(resp.context["messages"])
+        self.assertTrue(any(str(m) == "Email is required." for m in messages))
+        self.assertFalse(User.objects.filter(username="newuser").exists())
+
+    def test_register_rejects_duplicate_email(self):
+        User.objects.create_user(username="first", email="same@example.com", password="strongpass123!")
+        resp = self.client.post("/register/", {
+            "username": "second",
+            "email": "Same@Example.com",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        })
+        self.assertEqual(resp.status_code, 200)
+        messages = list(resp.context["messages"])
+        self.assertTrue(any(str(m) == "An account with this email already exists." for m in messages))
+        self.assertFalse(User.objects.filter(username="second").exists())
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_sends_confirmation_with_the_logo(self):
+        resp = self.client.post("/register/", {
+            "username": "newuser",
+            "email": "new@example.com",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        })
+        self.assertRedirects(resp, "/feed/")
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["new@example.com"])
+        self.assertIn("ant.social", message.subject)
+        self.assertIn("@newuser", message.body)
+        html = message.alternatives[0][0]
+        self.assertIn("cid:ant-social-logo", html)
+        self.assertTrue(message.attachments)
 
 
 class LoginViewTest(TestCase):
