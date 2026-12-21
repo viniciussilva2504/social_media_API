@@ -89,6 +89,55 @@ class RegisterViewSetTest(TestCase):
         self.assertIn("email", resp.data)
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_treats_a_padded_email_as_the_same_account(self):
+        User.objects.create_user(username="first", email="same@example.com", password="strongpass123!")
+        mail.outbox = []
+        data = {
+            "username": "second",
+            "email": "  Same@Example.com  ",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        }
+        resp = self.client.post("/antisocial/v1/register/", data)
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(resp.data["email"][0], "An account with this email already exists.")
+        self.assertFalse(User.objects.filter(username="second").exists())
+        self.assertEqual(User.objects.filter(email__iexact="same@example.com").count(), 1)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_rejects_text_that_is_not_an_email(self):
+        mail.outbox = []
+        data = {
+            "username": "newuser",
+            "email": "vinicius",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        }
+        resp = self.client.post("/antisocial/v1/register/", data)
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(resp.data["email"][0], "Enter a valid email address.")
+        self.assertFalse(User.objects.filter(username="newuser").exists())
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_treats_spaces_as_a_missing_email(self):
+        # A página corta os espaços e responde "Email is required." A API
+        # corta e responde "This field may not be blank." Nas duas, a conta não nasce.
+        mail.outbox = []
+        data = {
+            "username": "newuser",
+            "email": "   ",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        }
+        resp = self.client.post("/antisocial/v1/register/", data)
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(resp.data["email"][0], "This field may not be blank.")
+        self.assertFalse(User.objects.filter(username="newuser").exists())
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_register_sends_confirmation_with_the_logo(self):
         data = {
             "username": "newuser",
