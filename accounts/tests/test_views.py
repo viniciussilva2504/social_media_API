@@ -109,6 +109,53 @@ class RegisterViewTest(TestCase):
         self.assertFalse(User.objects.filter(username="second").exists())
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_treats_a_padded_email_as_the_same_account(self):
+        User.objects.create_user(username="first", email="same@example.com", password="strongpass123!")
+        mail.outbox = []
+        resp = self.client.post("/register/", {
+            "username": "second",
+            "email": "  Same@Example.com  ",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        })
+        self.assertEqual(resp.status_code, 200)
+        messages = list(resp.context["messages"])
+        self.assertTrue(any(str(m) == "An account with this email already exists." for m in messages))
+        self.assertFalse(User.objects.filter(username="second").exists())
+        self.assertEqual(User.objects.filter(email__iexact="same@example.com").count(), 1)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_rejects_text_that_is_not_an_email(self):
+        mail.outbox = []
+        resp = self.client.post("/register/", {
+            "username": "newuser",
+            "email": "vinicius",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        })
+        self.assertEqual(resp.status_code, 200)
+        messages = list(resp.context["messages"])
+        self.assertTrue(any(str(m) == "Enter a valid email address." for m in messages))
+        self.assertFalse(User.objects.filter(username="newuser").exists())
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_treats_spaces_as_a_missing_email(self):
+        mail.outbox = []
+        resp = self.client.post("/register/", {
+            "username": "newuser",
+            "email": "   ",
+            "password": "strongpass123!",
+            "password_confirm": "strongpass123!",
+        })
+        self.assertEqual(resp.status_code, 200)
+        messages = list(resp.context["messages"])
+        self.assertTrue(any(str(m) == "Email is required." for m in messages))
+        self.assertFalse(User.objects.filter(username="newuser").exists())
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_register_sends_confirmation_with_the_logo(self):
         resp = self.client.post("/register/", {
             "username": "newuser",
